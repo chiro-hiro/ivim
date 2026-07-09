@@ -8,6 +8,14 @@ set viminfo='20,<0,s0,h
 set number
 set relativenumber
 set cursorline
+" Number-only cursorline (guarded — needs 8.1.2019). Whole-line CursorLine
+" erases + repaints two full-width text lines on every cursor move; terminals
+" that render mid-update frames (Apple Terminal with truecolor) show that as
+" the current line flashing while navigating. Highlighting just the number
+" cell (CursorLineNr) keeps the position cue without any text-line repaint.
+if exists('+cursorlineopt')
+  set cursorlineopt=number
+endif
 set signcolumn=yes
 set colorcolumn=
 set background=dark

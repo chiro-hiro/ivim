@@ -40,6 +40,7 @@ All optional features are guarded with `has()` checks:
 | Feature                  | Guard                                          | Location         |
 |--------------------------|------------------------------------------------|------------------|
 | `termguicolors`          | `has('termguicolors')` + `$TERM != 'linux'`    | settings.vim     |
+| `cursorlineopt=number`   | `exists('+cursorlineopt')`                      | settings.vim     |
 | `persistent_undo`        | `has('persistent_undo')`                        | settings.vim     |
 | `mouse`                  | `has('mouse')`                                  | settings.vim     |
 | `clipboard`              | `has('clipboard')`                              | keymaps.vim, context_menu.vim |
