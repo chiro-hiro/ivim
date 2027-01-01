@@ -12,6 +12,23 @@ set pumheight=10
 " in that directory's name to the shell (CVE-2026-160592).
 set complete=.,w,b,u
 
+" Omnifuncs that could run code from a hostile file, tags file or directory name
+" when called, and whether this Vim has the last known fix. iVim calls omnifuncs
+" without being asked, so unfixed ones are never auto-triggered, in any filetype;
+" <C-x><C-o> still works. Keys are the name before '#'; unlisted ones are fine.
+let s:omni_fixed = {
+      \ 'ccomplete':        has('patch-9.2.1609'),
+      \ 'adacomplete':      has('patch-9.2.1609'),
+      \ 'phpcomplete':      has('patch-9.2.1609'),
+      \ 'CucumberComplete': has('patch-9.2.1607'),
+      \ 'csscomplete':      has('patch-9.2.1342'),
+      \ 'htmlcomplete':     has('patch-9.2.1342'),
+      \ 'rubycomplete':     has('patch-9.2.1177'),
+      \ 'python3complete':  has('patch-9.2.0699'),
+      \ 'pythoncomplete':   has('patch-9.2.0699'),
+      \ 'vimcomplete':      0,
+      \ }
+
 " Prose filetypes: autocomplete is disabled entirely.
 let s:prose_filetypes = {'markdown': 1, 'gitcommit': 1, 'text': 1, 'help': 1}
 
@@ -71,6 +88,9 @@ function! s:MaybeTrigger() abort
         " can leave Vim stuck in a confused completion state.
         if l:tlen == 1 && l:start >= 1 && l:line[l:start - 1] ==# l:trig
           return
+        endif
+        if !get(s:omni_fixed, matchstr(&omnifunc, '\w\+\ze\%(#\|$\)'), 1)
+          break
         endif
         call feedkeys("\<C-x>\<C-o>", 'n')
         return
