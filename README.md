@@ -26,7 +26,7 @@ When you SSH into a production server, audit a remote system, or work inside a h
 
 > **Keep Vim itself up to date.** iVim runs on Vim 8.0+, but Vim releases before 9.2.1609 have published code-execution bugs, and iVim can only avoid some of them. See [Vim Version and Security](#vim-version-and-security).
 
-> **Before running any `curl | bash` installer, inspect the script**: [`get-ivim.sh`](https://github.com/chiro-hiro/ivim/blob/master/get-ivim.sh). The one-liner pins the install to a specific reviewed release (currently `0.1.7`) and verifies the checked-out commit hash — it does **not** install an arbitrary `master` HEAD. The installer script itself is still fetched from `master` and commits are unsigned, so review it before piping to a shell. If you prefer, use the local-install path below.
+> **Before running any `curl | bash` installer, inspect the script**: [`get-ivim.sh`](https://github.com/chiro-hiro/ivim/blob/master/get-ivim.sh). The one-liner pins the install to a specific reviewed release (currently `0.1.8`) and verifies the checked-out commit hash — it does **not** install an arbitrary `master` HEAD. The installer script itself is still fetched from `master` and commits are unsigned, so review it before piping to a shell. If you prefer, use the local-install path below.
 
 ### One-line install (from GitHub)
 
