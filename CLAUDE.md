@@ -49,7 +49,7 @@ All optional features are guarded with `has()` checks:
 | terminal keymap `<leader>t` | `has('terminal')`                            | keymaps.vim      |
 | `complete_info()`        | `has('patch-8.0.1775')`                         | autocomplete.vim |
 | `%{%...%}` syntax        | `has('patch-8.2.2854')`                         | statusline.vim   |
-| omnifunc auto-triggers   | `has('patch-9.2.…')` per omnifunc (see Autocomplete) | c, cpp, html, python ftplugins |
+| omnifunc auto-triggers   | `has('patch-9.2.…')` per omnifunc (see Autocomplete) | autocomplete.vim |
 
 ## Key Mappings
 
@@ -128,7 +128,7 @@ Any ftplugin can influence the engine by setting these before `FileType` fires:
 | Variable                      | Purpose                                              |
 |-------------------------------|------------------------------------------------------|
 | `b:ivim_autocomplete_disable` | Set to `1` to skip the engine entirely for the buffer |
-| `b:ivim_complete_triggers`    | List of trigger sequences that fire omnifunc dispatch; entries may be multi-char operators (`->`, `::`) which match in full so a bare `>`/`:` does not trigger (default `['.']`; empty list = keyword-only, `<C-x><C-o>` still works) |
+| `b:ivim_complete_triggers`    | List of trigger sequences that fire omnifunc dispatch; entries may be multi-char operators (`->`, `::`) which match in full so a bare `>`/`:` does not trigger (default `['.']`; empty list = keyword-only, `<C-x><C-o>` still works). Dispatch is also subject to the version gate below |
 
 The engine normalizes `b:ivim_complete_triggers` into `b:ivim_triggers` (longest-first list) on `FileType` so the hot path tests multi-char operators before single chars. `&omnifunc` presence is checked live per keystroke (not cached) so a buffer whose omnifunc is set/cleared after `FileType` still dispatches correctly.
 
@@ -144,17 +144,24 @@ The engine normalizes `b:ivim_complete_triggers` into `b:ivim_triggers` (longest
 | rust, lua, sh, dockerfile, json, toml, yaml           | `syntaxcomplete#Complete`        |
 | markdown                                              | — (disabled)                     |
 
-### Version-gated triggers
+### Version-gated omnifuncs
 
-Some of Vim's own omnifuncs had code-execution bugs reachable from a hostile file or repository. iVim fires omnifuncs without the user asking, so the ftplugin sets automatic triggers only when `has('patch-…')` shows the last known fix; otherwise `b:ivim_complete_triggers = []`, leaving keyword completion and manual `<C-x><C-o>`:
+Some of Vim's own omnifuncs could run code from a hostile file, `tags` file or directory name when called. Upstream counts on the user pressing `<C-x><C-o>`; iVim calls them while typing, so `s:MaybeTrigger` skips the omni dispatch unless `s:omni_fixed` in `plugin/autocomplete.vim` says this Vim has the last known fix. Keyword completion and manual `<C-x><C-o>` are unaffected.
 
-| Filetype               | Omnifunc reached  | Triggers need | Last fix                               |
-|------------------------|-------------------|---------------|----------------------------------------|
-| c, cpp                 | `ccomplete`       | 9.2.1540      | CVE-2026-154491                        |
-| html                   | `csscomplete` (in `<style>` / `style=""`) | 9.2.1342 | GHSA-pp46-p33v-78rf |
-| python (`+python3`)    | `python3complete` | 9.2.0699      | CVE-2026-57456                         |
+The gate is keyed on the live `&omnifunc`, not the filetype: Vim's own ftplugins set these for filetypes iVim has no ftplugin for (arduino, less, scss, sass, svelte, …), and those get the default `['.']` trigger. Ftplugins just list their triggers; never add `has('patch-…')` checks there.
 
-`css` keeps its `:` trigger: right after a `:` `csscomplete` completes a property value and never reaches the affected `@import` branch. When Vim publishes a new omni-completion advisory, raise the matching gate.
+| Omnifunc | Needs | Last fix |
+|----------|-------|----------|
+| `ccomplete` | 9.2.1609 | CVE-2026-154491 (9.2.1540); `taglist()` lookup CVE-2026-160592 |
+| `adacomplete` | 9.2.1609 | `taglist()` lookup CVE-2026-160592 |
+| `phpcomplete` | 9.2.1609 | CVE-2026-59856 (9.2.0736); calls `htmlcomplete`; `taglist()` lookup CVE-2026-160592 |
+| `CucumberComplete` | 9.2.1607 | CVE-2026-160589 |
+| `csscomplete`, `htmlcomplete` (calls it) | 9.2.1342 | GHSA-pp46-p33v-78rf |
+| `rubycomplete` | 9.2.1177 | GHSA-4xgr-vqh2-xfx8 |
+| `python3complete`, `pythoncomplete` | 9.2.0699 | CVE-2026-57456 |
+| `vimcomplete` | never | completes buffer text as a command line, which is not safe to do unasked |
+
+When Vim publishes a new omni-completion advisory, raise or add the entry in `s:omni_fixed`.
 
 ## Context Menu
 
