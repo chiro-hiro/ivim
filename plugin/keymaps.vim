@@ -228,6 +228,11 @@ nnoremap <leader>a ggVG
 
 " === Terminal (guarded) ===
 if has('terminal')
+  " Resolved once at load time: inside a function <sfile> is the function name,
+  " and <script> needs Vim 8.2.4726 — before that it expands to nothing, which
+  " would turn the rcfile into ./terminal.bashrc from whatever the cwd is.
+  let s:terminal_rcfile = fnamemodify(resolve(expand('<sfile>:p')), ':h:h') . '/terminal.bashrc'
+
   function! s:OpenTerminal() abort
     " Move to a non-netrw, non-terminal window before opening
     for w in range(1, winnr('$'))
@@ -238,11 +243,10 @@ if has('terminal')
         break
       endif
     endfor
-    let l:rcfile = fnamemodify(resolve(expand('<script>:p')), ':h:h') . '/terminal.bashrc'
     " Use term_start() with a list to safely pass paths containing spaces
     " (Vim's :terminal splits the command on whitespace regardless of quoting)
     below new
-    call term_start(['bash', '--init-file', l:rcfile], {
+    call term_start(['bash', '--init-file', s:terminal_rcfile], {
           \ 'curwin': 1,
           \ 'term_rows': 15,
           \ 'term_finish': 'close',
