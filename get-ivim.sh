@@ -19,9 +19,9 @@ REPO="https://github.com/chiro-hiro/ivim.git"
 # script itself is always fetched fresh from master via curl, but it checks out
 # this exact config commit — so users get a known-good version, not an arbitrary
 # master HEAD. Pin to the immutable SHA (a tag can be force-moved); IVIM_VERSION
-# is the human label (tag 0.1.7 also points here). Bump both to ship a release.
-IVIM_VERSION="0.1.7"
-IVIM_COMMIT="14fa63962bf4158fc56477b8bc3699e3020d5f32"
+# is the human label (tag 0.1.8 also points here). Bump both to ship a release.
+IVIM_VERSION="0.1.8"
+IVIM_COMMIT="91ef1e3ec4f1e5ae4328b8d8ff7500dcc2ba922e"
 TIMESTAMP="$(date +%s)"
 
 # --- Colors (ANSI-C quoting: vars contain real ESC bytes, not literal \033) ---
