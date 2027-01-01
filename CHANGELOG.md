@@ -18,6 +18,7 @@ This project adheres to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ### Changed
 
+- **`README.md`** has a "Vim Version and Security" section: what stays exposed on Vim older than 9.2.1609 even with iVim's protections, how to update, and what to avoid until then.
 - **`filetype plugin indent on`** relocated from `plugin/settings.vim` to `vimrc` — ensures Vim's built-in ftplugin loader registers its `FileType` autocmd before any `plugin/*.vim` file.
 - **Git branch statusline cache** is now script-local and keyed by file directory (`s:branch_cache`), not per-buffer (`b:git_branch`). N buffers in the same repo cost one `system('git -C <dir> rev-parse …')` call; cache is cleared on `ShellCmdPost` so `:!git …` still refreshes.
 - **Terminal opener** uses `term_start(['bash', '--init-file', rcfile], {…})` with a list argument — not `:execute 'below terminal …'`. Vim's `:terminal` splits its command string on whitespace regardless of quoting, which broke when the install path contained spaces.
