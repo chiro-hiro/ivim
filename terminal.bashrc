@@ -38,11 +38,13 @@ export SHELL_SESSION_DID_INIT=1
 __tn_git_branch() {
   [ -z "$_IVIM_GIT" ] && return
   local branch
-  branch="$("$_IVIM_GIT" rev-parse --abbrev-ref HEAD 2>/dev/null)"
-  [ -z "$branch" ] && return
-  if [ "$branch" = "HEAD" ]; then
-    # Detached HEAD — show short SHA
+  # symbolic-ref also names a branch that has no commits yet, where
+  # `rev-parse --abbrev-ref` prints "HEAD" as if it were detached.
+  branch="$("$_IVIM_GIT" symbolic-ref --quiet --short HEAD 2>/dev/null)"
+  if [ -z "$branch" ]; then
+    # Detached HEAD — show short SHA (empty outside a repository)
     branch="$("$_IVIM_GIT" rev-parse --short HEAD 2>/dev/null)"
+    [ -z "$branch" ] && return
     branch="detached:${branch}"
   fi
   printf ' \001\e[35m\002 %s\001\e[0m\002' "$branch"
