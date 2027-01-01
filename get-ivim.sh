@@ -272,20 +272,21 @@ uninstall() {
     if [ -n "$(git -C "$IVIM_DIR" status --porcelain 2>/dev/null)" ]; then
       dirty="uncommitted changes"
     else
-      # Count commits reachable from HEAD but absent from every origin ref. 0
-      # means HEAD is a published commit — a pinned-version checkout (detached
-      # HEAD) or a pushed branch — so removing it loses nothing. Non-zero means
-      # local commits that were never pushed. Any error → treat as unsafe. This
-      # also covers a no-upstream local branch (its commits aren't on origin).
+      # Count commits reachable from any local ref (--all: HEAD, every branch,
+      # tags, the stash) but absent from every origin ref. 0 means everything
+      # here is published — a pinned-version checkout (detached HEAD) or pushed
+      # branches — so removing it loses nothing. Non-zero means stashed work or
+      # local commits that were never pushed, even on a branch that is not
+      # checked out. Any error → treat as unsafe.
       local ahead
-      ahead="$(git -C "$IVIM_DIR" rev-list --count HEAD --not --remotes=origin 2>/dev/null || echo 1)"
+      ahead="$(git -C "$IVIM_DIR" rev-list --count --all --not --remotes=origin 2>/dev/null || echo 1)"
       if [ "$ahead" != "0" ]; then
-        dirty="local commits not present on origin"
+        dirty="local commits or stashes not present on origin"
       fi
     fi
     if [ -n "$dirty" ]; then
       err "$IVIM_DIR has $dirty — not removing, and leaving your config in place."
-      err "Commit or push your work, or delete $IVIM_DIR manually."
+      err "Commit, push or drop that work, or delete $IVIM_DIR manually."
       exit 1
     fi
   fi

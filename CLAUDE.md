@@ -49,6 +49,7 @@ All optional features are guarded with `has()` checks:
 | terminal keymap `<leader>t` | `has('terminal')`                            | keymaps.vim      |
 | `complete_info()`        | `has('patch-8.0.1775')`                         | autocomplete.vim |
 | `%{%...%}` syntax        | `has('patch-8.2.2854')`                         | statusline.vim   |
+| omnifunc auto-triggers   | `has('patch-9.2.…')` per omnifunc (see Autocomplete) | autocomplete.vim |
 
 ## Key Mappings
 
@@ -107,7 +108,7 @@ Other filetypes rely on Vim's default syntax → generic-group links (`String`, 
 
 ## Autocomplete
 
-IDE-style auto-completion via `plugin/autocomplete.vim`. As you type in insert mode, a popup appears automatically: word characters (≥2 prefix) trigger keyword completion (`<C-n>`) from the current file and other open buffers; filetype-configured trigger characters (`.`, `::`, `->`, etc.) trigger `omnifunc` (`<C-x><C-o>`). Disabled in prose filetypes (markdown, gitcommit, text, help) — those buffers get no `TextChangedI` autocmd attached at all.
+IDE-style auto-completion via `plugin/autocomplete.vim`. As you type in insert mode, a popup appears automatically: word characters (≥2 prefix) trigger keyword completion (`<C-n>`) from the current file and other open buffers (`set complete=.,w,b,u` — the default `t`/`i` sources look up tags and included files on disk, which on Vim before 9.2.1609 runs backticks in a directory name, CVE-2026-160592); filetype-configured trigger characters (`.`, `::`, `->`, etc.) trigger `omnifunc` (`<C-x><C-o>`). Disabled in prose filetypes (markdown, gitcommit, text, help) — those buffers get no `TextChangedI` autocmd attached at all.
 
 ### Popup navigation
 
@@ -127,7 +128,7 @@ Any ftplugin can influence the engine by setting these before `FileType` fires:
 | Variable                      | Purpose                                              |
 |-------------------------------|------------------------------------------------------|
 | `b:ivim_autocomplete_disable` | Set to `1` to skip the engine entirely for the buffer |
-| `b:ivim_complete_triggers`    | List of trigger sequences that fire omnifunc dispatch; entries may be multi-char operators (`->`, `::`) which match in full so a bare `>`/`:` does not trigger (default `['.']`; empty list = keyword-only) |
+| `b:ivim_complete_triggers`    | List of trigger sequences that fire omnifunc dispatch; entries may be multi-char operators (`->`, `::`) which match in full so a bare `>`/`:` does not trigger (default `['.']`; empty list = keyword-only, `<C-x><C-o>` still works). Dispatch is also subject to the version gate below |
 
 The engine normalizes `b:ivim_complete_triggers` into `b:ivim_triggers` (longest-first list) on `FileType` so the hot path tests multi-char operators before single chars. `&omnifunc` presence is checked live per keystroke (not cached) so a buffer whose omnifunc is set/cleared after `FileType` still dispatches correctly.
 
@@ -143,13 +144,34 @@ The engine normalizes `b:ivim_complete_triggers` into `b:ivim_triggers` (longest
 | rust, lua, sh, dockerfile, json, toml, yaml           | `syntaxcomplete#Complete`        |
 | markdown                                              | — (disabled)                     |
 
+### Version-gated omnifuncs
+
+Some of Vim's own omnifuncs could run code from a hostile file, `tags` file or directory name when called. Upstream counts on the user pressing `<C-x><C-o>`; iVim calls them while typing, so `s:MaybeTrigger` skips the omni dispatch unless `s:omni_fixed` in `plugin/autocomplete.vim` says this Vim has the last known fix. Keyword completion and manual `<C-x><C-o>` are unaffected.
+
+The gate is keyed on the live `&omnifunc`, not the filetype: Vim's own ftplugins set these for filetypes iVim has no ftplugin for (arduino, less, scss, sass, svelte, …), and those get the default `['.']` trigger. Ftplugins just list their triggers; never add `has('patch-…')` checks there.
+
+| Omnifunc | Needs | Last fix |
+|----------|-------|----------|
+| `ccomplete` | 9.2.1609 | CVE-2026-154491 (9.2.1540); `taglist()` lookup CVE-2026-160592 |
+| `adacomplete` | 9.2.1609 | `taglist()` lookup CVE-2026-160592 |
+| `phpcomplete` | 9.2.1609 | CVE-2026-59856 (9.2.0736); calls `htmlcomplete`; `taglist()` lookup CVE-2026-160592 |
+| `CucumberComplete` | 9.2.1607 | CVE-2026-160589 |
+| `csscomplete`, `htmlcomplete` (calls it) | 9.2.1342 | GHSA-pp46-p33v-78rf |
+| `rubycomplete` | 9.2.1177 | GHSA-4xgr-vqh2-xfx8 |
+| `python3complete`, `pythoncomplete` | 9.2.0699 | CVE-2026-57456 |
+| `vimcomplete` | never | completes buffer text as a command line, which is not safe to do unasked |
+
+When Vim publishes a new omni-completion advisory, raise or add the entry in `s:omni_fixed`.
+
 ## Context Menu
 
 Right-click context menu (`plugin/context_menu.vim`) exposes Copy / Cut / Paste via Vim's native `PopUp` mechanism (`:popup PopUp` triggered by `<RightRelease>`). All operations go through the `+` register (system clipboard).
 
 - **Normal mode:** Copy = yank current line, Cut = delete current line, Paste = paste after cursor
 - **Visual mode:** Copy / Cut = selection, Paste = replace selection
-- **Insert mode:** Paste only (`<C-r>+`) — Copy/Cut skipped (no selection semantics)
+- **Insert mode:** Paste only (`<C-r><C-o>+`, literal — a plain `<C-r>+` would act on an `<Esc>` in the clipboard) — Copy/Cut skipped (no selection semantics). Uses its own `]IvimInsert` menu with the insert keys in the Normal-mode entry too, because `:popup` runs the Normal-mode entry even from insert mode
+
+The `<RightMouse>` press is mapped to `<Nop>` wherever `<RightRelease>` is mapped; otherwise Vim's default press (extend selection, or its own popup, per `'mousemodel'`) acts first.
 
 On Vim 8.2.1978+ the trigger uses `<Cmd>popup PopUp<CR>` so insert mode is preserved across the menu; older Vims fall back to `:popup` / `<C-o>:popup`. Without `+clipboard` the file `finish`es early — no menu, no `<RightRelease>` remap, Vim's default right-click (extend visual selection) is preserved. There is no "clipboard not available" toast; a right-click menu that can't use the system clipboard has no reason to exist.
 
@@ -169,7 +191,8 @@ On Vim 8.2.1978+ the trigger uses `<Cmd>popup PopUp<CR>` so insert mode is prese
 - Opens below with fixed 15 rows and `term_finish='close'`
 - Entire `<leader>t` keymap block is guarded by `has('terminal')`; on minimal Vim builds the keymap prints a warning instead of erroring
 - Uses `term_start(['bash', '--init-file', l:rcfile], {…})` with a list argument — NOT `:execute 'below terminal …'` — so paths containing spaces do not misparse (Vim's `:terminal` splits its command on whitespace regardless of quoting)
-- `terminal.bashrc` sources `/etc/profile` and `~/.bashrc` first (full user env inherited), then sets a green-user / cyan-host / blue-cwd / purple-branch prompt (branch segment is space-prefixed, no font dependency); detached HEAD renders as `detached:<short-SHA>`
+- The rcfile path is resolved once at script level from `expand('<sfile>:p')` (`s:terminal_rcfile`) — NOT `<script>`, which needs Vim 8.2.4726 and expands to nothing before that, making the path `./terminal.bashrc` in the cwd
+- `terminal.bashrc` sources `/etc/profile` and `~/.bashrc` first (full user env inherited), then sets a green-user / cyan-host / blue-cwd / purple-branch prompt (branch segment is space-prefixed, no font dependency); detached HEAD renders as `detached:<short-SHA>`, a branch without commits as its name
 - `terminal.bashrc` guards against recursive sourcing via `_IVIM_TERMINAL_SOURCED` so any `~/.bashrc` loop is a no-op on re-entry
 - `terminal.bashrc` exports `SHELL_SESSION_DID_INIT=1` before sourcing `/etc/profile` so macOS's Apple-Terminal session save/restore (`/etc/bashrc_Apple_Terminal`) is skipped — it's the only `date` call in the terminal and prints a noisy `Restored session:` line on every open. No-op on Linux
 - Auto-closes terminal buffers when Vim exits: a `QuitPre` autocommand (`s:CloseTerminalsOnExit`) gated on the last non-terminal window — so a single-window or aborted `:q` never kills terminals, and `:qall` never trips `E947` (job still running). `<leader>x` (`:xall`) does not fire `QuitPre` on every Vim version, so it routes through `s:SaveQuitAll`, which wipes terminals before `:xall` to avoid `E948`
@@ -196,7 +219,7 @@ curl -fsSL https://raw.githubusercontent.com/chiro-hiro/ivim/master/get-ivim.sh 
 curl -fsSL https://raw.githubusercontent.com/chiro-hiro/ivim/master/get-ivim.sh | bash -s -- --uninstall
 ```
 
-Both installers back up existing `~/.vim` and `~/.vimrc` with timestamps, verify symlink targets before removing during uninstall, refuse to run as root, and support `--help/-h`. `install.sh` creates the undo dir at `~/.local/share/vim/undodir` with `chmod 700`. `get-ivim.sh` clones to `~/.ivim` and checks out a **pinned release commit** (`IVIM_VERSION` / `IVIM_COMMIT` at the top of the script — currently `0.1.7` = `14fa639`), not `master` HEAD: the curl'd script is always latest-from-master, but the installed config is the pinned, integrity-verified commit (detached HEAD; bump both vars to ship a new version). Updates `git fetch` + re-checkout the pin, aborting on a mismatched remote or a failed integrity check, and clean up a failed clone. Its `--uninstall` dirty-guard treats HEAD as safe to remove only when every commit is present on `origin` (`rev-list --count HEAD --not --remotes=origin` = 0) — so a pinned detached HEAD removes cleanly while genuine local commits are protected — then deletes `~/.ivim`, whereas `install.sh --uninstall` never touches the source directory.
+Both installers back up existing `~/.vim` and `~/.vimrc` with timestamps, verify symlink targets before removing during uninstall, refuse to run as root, and support `--help/-h`. `install.sh` creates the undo dir at `~/.local/share/vim/undodir` with `chmod 700`. `get-ivim.sh` clones to `~/.ivim` and checks out a **pinned release commit** (`IVIM_VERSION` / `IVIM_COMMIT` at the top of the script — currently `0.1.7` = `14fa639`), not `master` HEAD: the curl'd script is always latest-from-master, but the installed config is the pinned, integrity-verified commit (detached HEAD; bump both vars to ship a new version). Updates `git fetch` + re-checkout the pin, aborting on a mismatched remote or a failed integrity check, and clean up a failed clone. Its `--uninstall` dirty-guard treats the clone as safe to remove only when everything reachable from any local ref is present on `origin` (`rev-list --count --all --not --remotes=origin` = 0) — so a pinned detached HEAD removes cleanly while local commits on any branch and stashes are protected — then deletes `~/.ivim`, whereas `install.sh --uninstall` never touches the source directory.
 
 ## Ftplugin Overrides
 
