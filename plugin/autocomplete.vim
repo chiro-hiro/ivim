@@ -6,6 +6,12 @@ set completeopt=menuone,noinsert,noselect
 set shortmess+=c
 set pumheight=10
 
+" Keyword completion fires on its own here, so it must only read buffers Vim
+" already has. The default also scans tags (t) and included files (i); both look
+" files up from the buffer's directory, and Vim before 9.2.1609 passes backticks
+" in that directory's name to the shell (CVE-2026-160592).
+set complete=.,w,b,u
+
 " Prose filetypes: autocomplete is disabled entirely.
 let s:prose_filetypes = {'markdown': 1, 'gitcommit': 1, 'text': 1, 'help': 1}
 
